@@ -8,3 +8,5 @@ include/secrets.h
 gui/.venv
 __pycache__
 .DS_STORE
+secrets.h
+

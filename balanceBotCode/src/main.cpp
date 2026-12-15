@@ -46,7 +46,7 @@ void setup() {
   analogWriteFrequency(PWM1,20000);
   analogWriteFrequency(PWM2,20000);
   pid.maxTilt=0.6f;
-  pid.iLimit=1.0f
+  pid.iLimit=1.0f;
   sensors_event_t accel, gyro, temp;
   
   for(int i=0;i<500;i++){
