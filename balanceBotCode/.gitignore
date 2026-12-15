@@ -3,3 +3,8 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+.env
+include/secrets.h
+gui/.venv
+__pycache__
+.DS_STORE
