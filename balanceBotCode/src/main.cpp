@@ -18,14 +18,14 @@ struct PID{ //PID struct for PID control loop
   float iLimit;
 
 };
-void pidLoop()
+float pidLoop(float tilt, float gyroRate, float dt);
 
 PID pid = {};
 
 //Global Variables
 float angle=0;
 float gyroBiasY=0;
-
+const int IN1=27, IN2=14, IN3=12, IN4=13, PWM1=
 
 void setup() {
   Serial.begin(115200);
@@ -38,8 +38,20 @@ void setup() {
   mpu.setGyroRange(MPU6050_RANGE_250_DEG);
   mpu.setFilterBandwidth(MPU6050_BAND_44_HZ);
 
+  
+  pid.maxTilt=0.6f;
+  pidiLimit=1.0f
+  sensors_event_t accel, gyro, temp;
+  
+  for(int i=0;i<500,i++){
+    mpu.getEvent(&accel,&gyro,&temp);
+    gyroBiasY+=gyro.gyro.y/500; //Gather data for gyrobias
+    delay(2)
+  }
+  angle = atan2(accel.acceleration.x, accel.acceleration.z);
   startNetwork();
-  pid.time=micros();
+  pid.time=micros()l;
+
 }
 
 void loop() {
@@ -59,18 +71,16 @@ void loop() {
 
   sensors_event_t accel, gyro, temp;
   mpu.getEvent(&accel, &gyro, &temp);
-  acX=accel.acceleration.x
-  axZ=accel.accelation.y
-  Serial.printf("accel (m/s^2): %.2f %.2f %.2f   gyro (rad/s): %.2f %.2f %.2f\n",
-                accel.acceleration.x, accel.acceleration.y, accel.acceleration.z,
-                gyro.gyro.x, gyro.gyro.y, gyro.gyro.z);
-              
-  //Calculate tilt angle from accelerometer data
-  float pidOutput=pidLoop(acX,axZ,dt);
-  if (pidLoop = NULL){
-    break;
-  }
-  
+
+  //PID LOOP MATH
+  float gyroRate = -(gyro.gyro.y - gyroBiasY);
+  float accelAngle = atan2(accel.acceleration.x, accel.acceleration.z);
+  angle = 0.98f * (angle + gyroRate * dt) + 0.02f * accelAngle;
+
+  float pidOutput = pidLoop(angle, gyroRate, dt);
+
+  //Motor Control
+
 
 
   
@@ -79,24 +89,26 @@ void loop() {
 
 /*Funcition: PID control loop
 Parameters:
-x: the x acceleratoin 
-z: the z accleration
+tilt: current angle of the robot 
+gyrorate:Rate at which the gyro is chaning
 dt: time difference
 Return:
 Null: if angle is greater than max tilt
 Output: output value of control loop 
 */
-void pidLoop(x,z,dt){
-  float tiltAngle=atan2(a);
-  if (tiltAngle>=pid.maxTilt){
-    return null;
+float pidLoop(float tilt,float gyroRate, float dt){
+  if (fbsf(tilt)>pid.maxTilt){
+    pid.integral=0;
+    return 0;
+
 
   }
   //calculate PID output
   float error=tiltAngle-0; //current minus desired angle
   pid.integral+=error*dt;
+  pid.integral=constrain(pid.integral,-pid.iLimit,pid.iLimit);
   float dterm=((error-pid.prevError)/dt)*pid.kd;
-  float pid.prevError=error;
+  pid.prevError=error;
   float pterm=pid.kp * error;
   float iterm=pid.ki * pid.integral;
   float output= dterm+pterm+iterm;
