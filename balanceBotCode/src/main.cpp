@@ -19,13 +19,14 @@ struct PID{ //PID struct for PID control loop
 
 };
 float pidLoop(float tilt, float gyroRate, float dt);
+void driveMotors(float output);
 
 PID pid = {};
 
 //Global Variables
 float angle=0;
 float gyroBiasY=0;
-const int IN1=27, IN2=14, IN3=12, IN4=13, PWM1=
+const int IN1=27, IN2=14, IN3=12, IN4=13, PWM1= 26, PWM2=27;
 
 void setup() {
   Serial.begin(115200);
@@ -38,19 +39,24 @@ void setup() {
   mpu.setGyroRange(MPU6050_RANGE_250_DEG);
   mpu.setFilterBandwidth(MPU6050_BAND_44_HZ);
 
-  
+  pinMode(IN1,OUTPUT);
+  pinMode(IN2,OUTPUT);
+  pinMode(IN3,OUTPUT);
+  pinMode(IN4,OUTPUT);
+  analogWriteFrequency(PWM1,20000);
+  analogWriteFrequency(PWM2,20000);
   pid.maxTilt=0.6f;
-  pidiLimit=1.0f
+  pid.iLimit=1.0f
   sensors_event_t accel, gyro, temp;
   
-  for(int i=0;i<500,i++){
+  for(int i=0;i<500;i++){
     mpu.getEvent(&accel,&gyro,&temp);
     gyroBiasY+=gyro.gyro.y/500; //Gather data for gyrobias
-    delay(2)
+    delay(2);
   }
   angle = atan2(accel.acceleration.x, accel.acceleration.z);
   startNetwork();
-  pid.time=micros()l;
+  pid.time=micros();
 
 }
 
@@ -80,8 +86,9 @@ void loop() {
   float pidOutput = pidLoop(angle, gyroRate, dt);
 
   //Motor Control
+  
 
-
+  driveMotors(pidOutput); //call to motor control with PID input
 
   
 }
@@ -97,14 +104,14 @@ Null: if angle is greater than max tilt
 Output: output value of control loop 
 */
 float pidLoop(float tilt,float gyroRate, float dt){
-  if (fbsf(tilt)>pid.maxTilt){
+  if (fabsf(tilt)>pid.maxTilt){
     pid.integral=0;
     return 0;
 
 
   }
   //calculate PID output
-  float error=tiltAngle-0; //current minus desired angle
+  float error=tilt-0; //current minus desired angle
   pid.integral+=error*dt;
   pid.integral=constrain(pid.integral,-pid.iLimit,pid.iLimit);
   float dterm=((error-pid.prevError)/dt)*pid.kd;
@@ -114,3 +121,20 @@ float pidLoop(float tilt,float gyroRate, float dt){
   float output= dterm+pterm+iterm;
   return output;
 }
+/*
+Funciton: driveMotors 
+Sets the direction and speed of the motors 
+Parameters:
+output: the value returned by the control loop
+*/
+void driveMotors(float output){
+    int speed=constrain((int)fabsf(output),0,255);
+    digitalWrite(IN1, output>0);
+    digitalWrite(IN2, output<0);
+    digitalWrite(IN3,output>0);
+    digitalWrite(IN4,output<0);
+    analogWrite(PWM1,speed);
+    analogWrite(PWM2,speed);
+  
+
+  }
