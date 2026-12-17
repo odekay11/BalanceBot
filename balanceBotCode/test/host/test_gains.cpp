@@ -15,5 +15,10 @@ int main() {
     assert(!parseGains(text, g));
     assert(g.kp == 12.0f && g.kd == 0.4f);  // rejected input changes nothing
   }
+
+  assert(sameGains({1, 2, 3}, {1, 2, 3}));
+  assert(!sameGains({1, 2, 3}, {1.5f, 2, 3}));
+  assert(!sameGains({1, 2, 3}, {1, 2.5f, 3}));
+  assert(!sameGains({1, 2, 3}, {1, 2, 3.5f}));
   puts("gains: OK");
 }

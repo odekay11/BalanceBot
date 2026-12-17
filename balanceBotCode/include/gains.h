@@ -9,6 +9,10 @@ struct Gains {
   float kd;
 };
 
+inline bool sameGains(const Gains& a, const Gains& b) {
+  return a.kp == b.kp && a.ki == b.ki && a.kd == b.kd;
+}
+
 // Reads "kp,ki,kd". Returns false and leaves `out` alone unless the text is
 // exactly three finite, non-negative numbers.
 inline bool parseGains(const char* text, Gains& out) {

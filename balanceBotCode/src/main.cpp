@@ -25,8 +25,9 @@ PID pid = {};
 
 //Global Variables
 float angle=0;
-float gyroBiasY=0;
-const int IN1=27, IN2=14, IN3=12, IN4=13, PWM1= 26, PWM2=27;
+float gyroBiasX=0;
+const int IN1=27, IN2=14, IN3=33, IN4=13, PWM1= 26, PWM2=25;
+const float SETPOINT=-1.2f*DEG_TO_RAD; // re-measure upright angle with the new axes
 
 void setup() {
   Serial.begin(115200);
@@ -45,16 +46,16 @@ void setup() {
   pinMode(IN4,OUTPUT);
   analogWriteFrequency(PWM1,20000);
   analogWriteFrequency(PWM2,20000);
-  pid.maxTilt=0.6f;
+  pid.maxTilt=0.75f;
   pid.iLimit=1.0f;
   sensors_event_t accel, gyro, temp;
   
   for(int i=0;i<500;i++){
     mpu.getEvent(&accel,&gyro,&temp);
-    gyroBiasY+=gyro.gyro.y/500; //Gather data for gyrobias
+    gyroBiasX+=gyro.gyro.x/500; //Gather data for gyrobias
     delay(2);
   }
-  angle = atan2(accel.acceleration.x, accel.acceleration.z);
+  angle = atan2(accel.acceleration.y, accel.acceleration.z);
   startNetwork();
   pid.time=micros();
 
@@ -79,16 +80,20 @@ void loop() {
   mpu.getEvent(&accel, &gyro, &temp);
 
   //PID LOOP MATH
-  float gyroRate = -(gyro.gyro.y - gyroBiasY);
-  float accelAngle = atan2(accel.acceleration.x, accel.acceleration.z);
+  float gyroRate = gyro.gyro.x - gyroBiasX;
+  float accelAngle = atan2(accel.acceleration.y, accel.acceleration.z);
   angle = 0.98f * (angle + gyroRate * dt) + 0.02f * accelAngle;
-
+  static uint32_t lastPrint = 0;
+  if (millis() - lastPrint >= 100) { // 10 times a second
+    lastPrint = millis();
+    Serial.printf("gyroRate=%.3f rad/s  angle=%.1f deg\n", gyroRate, angle * RAD_TO_DEG);
+  }
   float pidOutput = pidLoop(angle, gyroRate, dt);
 
   //Motor Control
   
 
-  driveMotors(pidOutput); //call to motor control with PID input
+  driveMotors(-pidOutput); //call to motor control with PID input
 
   
 }
@@ -104,17 +109,17 @@ Null: if angle is greater than max tilt
 Output: output value of control loop 
 */
 float pidLoop(float tilt,float gyroRate, float dt){
-  if (fabsf(tilt)>pid.maxTilt){
+  if (fabsf(tilt-SETPOINT)>pid.maxTilt){
     pid.integral=0;
     return 0;
 
 
   }
   //calculate PID output
-  float error=tilt-0; //current minus desired angle
+  float error=tilt-SETPOINT; //current minus desired angle
   pid.integral+=error*dt;
   pid.integral=constrain(pid.integral,-pid.iLimit,pid.iLimit);
-  float dterm=((error-pid.prevError)/dt)*pid.kd;
+  float dterm=gyroRate*pid.kd;
   pid.prevError=error;
   float pterm=pid.kp * error;
   float iterm=pid.ki * pid.integral;
@@ -128,7 +133,9 @@ Parameters:
 output: the value returned by the control loop
 */
 void driveMotors(float output){
-    int speed=constrain((int)fabsf(output),0,255);
+    const int MIN_PWM=140; // smallest PWM that turns the wheels, replace with your measured value
+    float mag=fabsf(output);
+    int speed = mag<1 ? 0 : constrain((int)(MIN_PWM + mag*(255-MIN_PWM)/255.0f),0,255);
     digitalWrite(IN1, output>0);
     digitalWrite(IN2, output<0);
     digitalWrite(IN3,output>0);

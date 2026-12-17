@@ -1,6 +1,7 @@
 #include "gains_link.h"
 
 #include <Arduino.h>
+#include <Preferences.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
 
@@ -13,6 +14,7 @@ static const char* TOPIC_STATUS = "balancebot/status";    // "online" / "offline
 
 static WiFiClient wifiClient;
 static PubSubClient mqtt(wifiClient);
+static Preferences prefs;  // flash storage, survives resets and power-off
 
 static portMUX_TYPE gainsMux = portMUX_INITIALIZER_UNLOCKED;
 static Gains latest = {0, 0, 0};
@@ -45,11 +47,15 @@ static void onMessage(char* topic, byte* payload, unsigned int length) {
     Serial.printf("Ignored bad gains: %s\n", text);
     return;
   }
-  portENTER_CRITICAL(&gainsMux);
-  latest = g;
-  fresh = true;
-  portEXIT_CRITICAL(&gainsMux);
-  publishState();
+  // The broker resends its retained message on every connect, so only act on a change.
+  if (!sameGains(g, latest)) {
+    portENTER_CRITICAL(&gainsMux);
+    latest = g;
+    fresh = true;
+    portEXIT_CRITICAL(&gainsMux);
+    if (prefs.putBytes("gains", &g, sizeof g) != sizeof g) Serial.println("Could not save gains");
+  }
+  publishState();  // the GUI waits for this, changed or not
 }
 
 static void connectMqtt() {
@@ -94,6 +100,13 @@ static void networkTask(void*) {
 }
 
 void startNetwork() {
+  // Load before the network task exists, so loop() has gains without a broker.
+  Gains stored;
+  prefs.begin("pid");
+  if (prefs.getBytes("gains", &stored, sizeof stored) == sizeof stored) {
+    latest = stored;
+    fresh = true;
+  }
   // Core 0 runs the Wi-Fi stack; Arduino's loop() stays on core 1.
   xTaskCreatePinnedToCore(networkTask, "network", 6144, nullptr, 1, nullptr, 0);
 }
